@@ -4345,13 +4345,11 @@
       if (isSaveDeposit(lower) && draft.amount > 0) {
         const goal = state.goals.find(function(x) { return x.id === selectedGoalId; }) || state.goals[0];
         if (!goal) {
-          selectTab('ahorro');
           showToast('Primero crea una meta de ahorro ✉️');
           return;
         }
         selectedGoalId = goal.id;
-        addGoalSaving(goal.id, draft.amount, true);
-        selectTab('ahorro');
+        addGoalSaving(goal.id, draft.amount, true);   // te quedas en la pestaña donde estás
         return;
       }
 
