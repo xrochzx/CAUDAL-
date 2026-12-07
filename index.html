@@ -5213,7 +5213,8 @@
       const totalInc = incList.reduce(function(a, b) { return a + b.amount; }, 0);
       const totalExp = expList.reduce(function(a, b) { return a + b.amount; }, 0);
       const totalTrf = trfList.reduce(function(a, b) { return a + b.amount; }, 0);
-      const balance = totalInc - totalExp - totalTrf;
+      const balance = totalInc - totalExp;            // el ahorro NO es un gasto
+      const available = balance - totalTrf;           // dinero a la mano tras apartar el ahorro
 
       const dayBannerHtml = selectedDateFilter
         ? '<div class="day-filter-banner">' +
@@ -5251,6 +5252,15 @@
                   '</div>' +
                 '</div>' +
               '</div>' +
+              '<div class="stat-card sav" style="grid-column:1 / -1;" onclick="selectTab(\'ahorro\')" title="Ver herramienta de Ahorro">' +
+                '<div class="stat-row-main">' +
+                  '<div class="stat-badge">🐷</div>' +
+                  '<div class="stat-content">' +
+                    '<div class="stat-top"><span>Ahorrado · Disponible a la mano</span><span>›</span></div>' +
+                    '<strong class="stat-number mono" style="color:var(--blue, #0ea5e9);">' + fmt(totalTrf) + ' &nbsp;·&nbsp; ' + fmt(available) + '</strong>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
             '</div>'
           : '';
 
@@ -5262,7 +5272,7 @@
               '<div class="balance-toggle-zone" role="button" tabindex="0" aria-expanded="' + (balanceBreakdownOpen ? 'true' : 'false') + '" onclick="toggleBalanceBreakdown()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleBalanceBreakdown();}">' +
                 '<div class="hero-label">' + periodLabel + '</div>' +
                 '<div class="hero-balance mono">' + fmt(balance) + '</div>' +
-                '<span class="balance-micro-pill mono">↑ ' + fmtCompact(totalInc) + ' &nbsp;·&nbsp; ↓ ' + fmtCompact(totalExp) + '</span>' +
+                '<span class="balance-micro-pill mono">↑ ' + fmtCompact(totalInc) + ' &nbsp;·&nbsp; ↓ ' + fmtCompact(totalExp) + (totalTrf > 0 ? ' &nbsp;·&nbsp; 🐷 ' + fmtCompact(totalTrf) : '') + '</span>' +
               '</div>' +
               breakdownHtml +
               '<div class="quick-actions">' +
