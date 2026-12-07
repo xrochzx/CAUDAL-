@@ -2560,9 +2560,101 @@
     .pop-mode-row { padding: 2px 2px 8px; display: flex; }
     .pop-mode-row .mode-seg { width: 100%; }
     .pop-mode-row .mode-seg button { flex: 1; padding: 7px 4px; }
-  </style>
+  
+    /* ===== Pantalla de apertura: gota de agua ===== */
+    @property --splash-r { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+    #splash {
+      position: fixed; inset: 0; z-index: 99999;
+      display: flex; align-items: center; justify-content: center;
+      background: #e9eff4;
+      --splash-r: 0%;
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--splash-r), #000 calc(var(--splash-r) + 1.5%));
+              mask-image: radial-gradient(circle at 50% 50%, transparent var(--splash-r), #000 calc(var(--splash-r) + 1.5%));
+      animation: splashReveal .75s cubic-bezier(.65,0,.35,1) 2.05s forwards;
+    }
+    [data-mode="dark"] #splash { background: #0d1622; }
+    #splash .sp-stage { position: relative; width: 220px; height: 220px; }
+    #splash .sp-drop {
+      position: absolute; left: 50%; top: 50%; width: 40px; height: 52px; margin: -26px 0 0 -20px;
+      opacity: 0; transform: translateY(-48vh) scaleY(1.35);
+      animation: spDrop .62s cubic-bezier(.55,.05,.9,.5) .15s forwards;
+      filter: drop-shadow(0 4px 8px rgba(14,165,233,.35));
+    }
+    #splash .sp-ring {
+      position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px;
+      border-radius: 50%; border: 3px solid rgba(56,189,248,.55); opacity: 0; transform: scale(.1);
+      animation: spRing 1.05s cubic-bezier(.2,.7,.3,1) .72s forwards;
+    }
+    #splash .sp-ring.r2 { animation-delay: .92s; border-width: 2px; }
+    #splash .sp-ring.r3 { animation-delay: 1.12s; border-width: 1.5px; }
+    #splash .sp-orb {
+      position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px;
+      border-radius: 50%; overflow: hidden; opacity: 0; transform: scale(.05);
+      background: radial-gradient(circle at 36% 24%, #fff 0%, #f6f9fd 52%, #e1eaf5 100%);
+      border: 3px solid rgba(255,255,255,.95);
+      box-shadow: 0 0 0 1.5px rgba(140,172,205,.3), 0 22px 26px -10px rgba(46,74,104,.34), inset 0 6px 8px #fff, inset 0 -10px 16px rgba(168,192,218,.5);
+      display: flex; align-items: center; justify-content: center;
+      animation: spOrb .7s cubic-bezier(.34,1.5,.5,1) .7s forwards, spOrbOut .7s cubic-bezier(.65,0,.35,1) 2.05s forwards;
+    }
+    [data-mode="dark"] #splash .sp-orb {
+      background: radial-gradient(circle at 36% 24%, #3a485c 0%, #243142 60%, #19232f 100%);
+      border-color: rgba(56,189,248,.55);
+      box-shadow: 0 0 40px rgba(56,189,248,.25), inset 0 5px 7px rgba(255,255,255,.14), inset 0 -10px 16px rgba(0,0,0,.4);
+    }
+    #splash .sp-orb::before {
+      content: ''; position: absolute; top: -6%; left: -2%; width: 74%; height: 46%; border-radius: 50%;
+      transform: rotate(-18deg); background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,0));
+    }
+    #splash .sp-bars { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; filter: drop-shadow(0 2px 5px rgba(56,189,248,.5)); }
+    #splash .sp-bars i {
+      display: block; height: 15px; border-radius: 8px; transform: scaleX(0); opacity: 0;
+      background: linear-gradient(135deg, #a5ecff, #38bdf8 55%, #0ea5e9); border: 1.5px solid rgba(255,255,255,.75);
+      animation: spBar .5s cubic-bezier(.34,1.4,.5,1) forwards;
+    }
+    #splash .sp-bars i:nth-child(1) { width: 78px; animation-delay: 1.18s; }
+    #splash .sp-bars i:nth-child(2) { width: 51px; animation-delay: 1.3s; }
+    #splash .sp-bars i:nth-child(3) { width: 24px; animation-delay: 1.42s; }
+    #splash .sp-name {
+      position: absolute; left: 0; right: 0; top: calc(50% + 100px); text-align: center;
+      font: 800 26px/1 'Nunito', 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase;
+      color: #4a5a6e; opacity: 0; transform: translateY(8px);
+      animation: spName .6s ease-out 1.45s forwards, spNameOut .4s ease-in 2.05s forwards;
+    }
+    [data-mode="dark"] #splash .sp-name { color: #cfe3f3; }
+    @keyframes spDrop {
+      0% { opacity: 0; transform: translateY(-48vh) scaleY(1.35); }
+      12% { opacity: 1; }
+      85% { opacity: 1; transform: translateY(0) scaleY(1.15); }
+      100% { opacity: 0; transform: translateY(6px) scale(1.5, .35); }
+    }
+    @keyframes spRing { 0% { opacity: .9; transform: scale(.1); } 100% { opacity: 0; transform: scale(2.1); } }
+    @keyframes spOrb { 0% { opacity: 1; transform: scale(.05); } 100% { opacity: 1; transform: scale(1); } }
+    @keyframes spOrbOut { to { opacity: 0; transform: scale(1.9); } }
+    @keyframes spBar { to { transform: scaleX(1); opacity: 1; } }
+    @keyframes spName { to { opacity: 1; transform: translateY(0); } }
+    @keyframes spNameOut { to { opacity: 0; } }
+    @keyframes splashReveal { to { --splash-r: 150%; } }
+    @media (prefers-reduced-motion: reduce) { #splash { display: none !important; } }
+</style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-stage">
+    <svg class="sp-drop" viewBox="0 0 40 52"><defs><linearGradient id="spg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5ecff"/><stop offset=".55" stop-color="#38bdf8"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><path d="M20 1 C20 1 3 24 3 34 a17 17 0 0 0 34 0 C37 24 20 1 20 1Z" fill="url(#spg)" stroke="rgba(255,255,255,.7)" stroke-width="1.5"/></svg>
+    <span class="sp-ring"></span><span class="sp-ring r2"></span><span class="sp-ring r3"></span>
+    <div class="sp-orb"><div class="sp-bars"><i></i><i></i><i></i></div></div>
+    <div class="sp-name">Caudal</div>
+  </div>
+</div>
+<script>
+(function(){
+  var el = document.getElementById('splash');
+  function kill(){ if (el && el.parentNode) el.parentNode.removeChild(el); el = null; }
+  el.addEventListener('animationend', function(e){ if (e.animationName === 'splashReveal') kill(); });
+  setTimeout(kill, 3600);
+})();
+</script>
+
   <!-- Ondas sutiles ambientales estilo Canal de Consola -->
   <svg class="ambient-waves" viewBox="0 0 400 800" preserveAspectRatio="none" aria-hidden="true">
     <g fill="none" stroke="var(--wave-stroke)" stroke-linecap="round">
