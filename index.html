@@ -2932,6 +2932,7 @@
       { id: 'gamecube', name: 'GameCube', short: 'GameCube', badge: 'Índigo', colors: ['#2e1065', '#a855f7', '#e9d5ff'], desc: 'Orbe púrpura índigo metálico y Cubo de Energía.' }
     ];
 
+    const ICON_SOBRE = '<svg class="ico-sobre" viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true" style="vertical-align:-0.2em"><rect x="2.8" y="5" width="18.4" height="14" rx="3.4" fill="rgba(165,236,255,.38)" stroke="#0ea5e9" stroke-width="1.7"/><path d="M3.6 7.6 12 13.4l8.4-5.8" fill="none" stroke="#0ea5e9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const NAV_ITEMS = [
       { id: 'resumen', ico: '📊', label: 'Resumen' },
       { id: 'ingresos', ico: '💰', label: 'Ingresos' },
@@ -2939,7 +2940,7 @@
       { id: 'tarjetas', ico: '💳', label: 'Tarjetas' },
       { id: 'deudas', ico: '📉', label: 'Deudas' },
       { id: 'inversiones', ico: '📈', label: 'Inversiones' },
-      { id: 'ahorro', ico: '🐷', label: 'Ahorro' },
+      { id: 'ahorro', ico: ICON_SOBRE, label: 'Ahorro' },
       { id: 'presupuestos', ico: '🎯', label: 'Presupuestos' },
       { id: 'suscripciones', ico: '🔄', label: 'Suscripciones' },
       { id: 'facturas', ico: '🧾', label: 'Facturas' },
@@ -4189,8 +4190,15 @@
       return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
     }
 
-    // "Ahorré 500", "aparté 200", "abono a mi ahorro 100": es un abono a una meta, NO un gasto
-    const SAVE_DEPOSIT_RE = /^(?:ahorr[eé]|apart[eé]|guard[eé]\s+(?:en|al|para)\s+(?:mi\s+|el\s+)?ahorro|abon[eé]\s+(?:a|al)\s+(?:mi\s+|el\s+)?(?:ahorro|meta))(?![a-záéíóúñ])/i;
+    // "Ahorré 500", "hoy aparté 200", "guardé 300 en mi ahorro", "registra un ahorro de 100":
+    // es un abono a una meta, NO un gasto. (\b no sirve con acentos, por eso los lookarounds)
+    function isSaveDeposit(lower) {
+      const a = /(?<![a-záéíóúñ])(?:ahorr[eé]|apart[eé])(?![a-záéíóúñ])/i;
+      const b = /(?<![a-záéíóúñ])(?:guard[eé]|abon[eé]|met[ií]|deposit[eé])(?![a-záéíóúñ])[^.]*(?<![a-záéíóúñ])(?:ahorro|meta|sobre)(?![a-záéíóúñ])/i;
+      const c = /^(?:registra\w*|agrega\w*|anota\w*|pon\w*|a[ñn]ade\w*|hice|hago)\s+(?:un\s+)?ahorro(?![a-záéíóúñ])/i;
+      const d = /^un\s+ahorro(?![a-záéíóúñ])/i;
+      return a.test(lower) || b.test(lower) || c.test(lower) || d.test(lower);
+    }
 
     function analyzeVoiceDraft(original) {
       const cardReg = parseCardRegistrationCommand(original);
@@ -4221,11 +4229,11 @@
 
       const isIncome = /^(?:ingreso|ingresos|ganancia|cobro|recib[ií]|me\s+pagaron|n[oó]mina|salario|sueldo)\b/i.test(lower);
       let sectionLabel = '';
-      if (SAVE_DEPOSIT_RE.test(lower)) sectionLabel = '🐷 Abono a ahorro';
+      if (isSaveDeposit(lower)) sectionLabel = '✉️ Abono a ahorro';
       else
       if (/^inversi[oó]n\b/i.test(lower)) sectionLabel = '📈 Inversión';
       else if (/^deuda\b/i.test(lower)) sectionLabel = '📉 Deuda';
-      else if (/^(?:ahorro|meta)\b/i.test(lower)) sectionLabel = '🐷 Meta Ahorro';
+      else if (/^(?:ahorro|meta)\b/i.test(lower)) sectionLabel = '✉️ Meta Ahorro';
       else if (/^presupuesto\b/i.test(lower)) sectionLabel = '🎯 Presupuesto';
       else if (/^suscripci[oó]n\b/i.test(lower)) sectionLabel = '🔄 Suscripción';
       else if (/^factura\b/i.test(lower)) sectionLabel = '🧾 Factura';
@@ -4334,11 +4342,11 @@
         return;
       }
 
-      if (SAVE_DEPOSIT_RE.test(lower) && draft.amount > 0) {
+      if (isSaveDeposit(lower) && draft.amount > 0) {
         const goal = state.goals.find(function(x) { return x.id === selectedGoalId; }) || state.goals[0];
         if (!goal) {
           selectTab('ahorro');
-          showToast('Primero crea una meta de ahorro 🐷');
+          showToast('Primero crea una meta de ahorro ✉️');
           return;
         }
         selectedGoalId = goal.id;
@@ -4807,7 +4815,7 @@
       const isInc = m.type === 'income';
       const isTrf = m.type === 'transfer';
       const payBadge = m.metodoPago ? '<span class="pay-tag">💳 ' + escHtml(m.metodoPago) + '</span>' : '';
-      const ico = isTrf ? '🐷' : (isInc ? '💰' : '💸');
+      const ico = isTrf ? ICON_SOBRE : (isInc ? '💰' : '💸');
       const amtColor = isTrf ? 'var(--accent)' : (isInc ? 'var(--green)' : 'var(--red)');
       const prefix = isTrf ? '→ ' : (isInc ? '+' : '-');
 
@@ -5272,7 +5280,7 @@
               '</div>' +
               '<div class="stat-card sav" style="grid-column:1 / -1;" onclick="selectTab(\'ahorro\')" title="Ver herramienta de Ahorro">' +
                 '<div class="stat-row-main">' +
-                  '<div class="stat-badge">🐷</div>' +
+                  '<div class="stat-badge">' + ICON_SOBRE + '</div>' +
                   '<div class="stat-content">' +
                     '<div class="stat-top"><span>Ahorrado · Disponible a la mano</span><span>›</span></div>' +
                     '<strong class="stat-number mono" style="color:var(--blue, #0ea5e9);">' + fmt(totalTrf) + ' &nbsp;·&nbsp; ' + fmt(available) + '</strong>' +
@@ -5290,7 +5298,7 @@
               '<div class="balance-toggle-zone" role="button" tabindex="0" aria-expanded="' + (balanceBreakdownOpen ? 'true' : 'false') + '" onclick="toggleBalanceBreakdown()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleBalanceBreakdown();}">' +
                 '<div class="hero-label">' + periodLabel + '</div>' +
                 '<div class="hero-balance mono">' + fmt(balance) + '</div>' +
-                '<span class="balance-micro-pill mono">↑ ' + fmtCompact(totalInc) + ' &nbsp;·&nbsp; ↓ ' + fmtCompact(totalExp) + (totalTrf > 0 ? ' &nbsp;·&nbsp; 🐷 ' + fmtCompact(totalTrf) : '') + '</span>' +
+                '<span class="balance-micro-pill mono" style="display:inline-flex; flex-wrap:wrap; justify-content:center; gap:2px 10px;"><span style="white-space:nowrap;">↑ ' + fmtCompact(totalInc) + '</span><span style="white-space:nowrap;">↓ ' + fmtCompact(totalExp) + '</span>' + (totalTrf > 0 ? '<span style="white-space:nowrap;">' + ICON_SOBRE + ' ' + fmtCompact(totalTrf) + '</span>' : '') + '</span>' +
               '</div>' +
               breakdownHtml +
               '<div class="quick-actions">' +
