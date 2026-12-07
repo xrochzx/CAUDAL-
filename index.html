@@ -4189,6 +4189,9 @@
       return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
     }
 
+    // "Ahorré 500", "aparté 200", "abono a mi ahorro 100": es un abono a una meta, NO un gasto
+    const SAVE_DEPOSIT_RE = /^(?:ahorr[eé]|apart[eé]|guard[eé]\s+(?:en|al|para)\s+(?:mi\s+|el\s+)?ahorro|abon[eé]\s+(?:a|al)\s+(?:mi\s+|el\s+)?(?:ahorro|meta))(?![a-záéíóúñ])/i;
+
     function analyzeVoiceDraft(original) {
       const cardReg = parseCardRegistrationCommand(original);
       if (cardReg) return cardReg;
@@ -4218,6 +4221,8 @@
 
       const isIncome = /^(?:ingreso|ingresos|ganancia|cobro|recib[ií]|me\s+pagaron|n[oó]mina|salario|sueldo)\b/i.test(lower);
       let sectionLabel = '';
+      if (SAVE_DEPOSIT_RE.test(lower)) sectionLabel = '🐷 Abono a ahorro';
+      else
       if (/^inversi[oó]n\b/i.test(lower)) sectionLabel = '📈 Inversión';
       else if (/^deuda\b/i.test(lower)) sectionLabel = '📉 Deuda';
       else if (/^(?:ahorro|meta)\b/i.test(lower)) sectionLabel = '🐷 Meta Ahorro';
@@ -4326,6 +4331,19 @@
         playWiiSound('save');
         renderView();
         showToast('🔄 ' + draft.concept + ' (' + fmt(draft.amount) + ')');
+        return;
+      }
+
+      if (SAVE_DEPOSIT_RE.test(lower) && draft.amount > 0) {
+        const goal = state.goals.find(function(x) { return x.id === selectedGoalId; }) || state.goals[0];
+        if (!goal) {
+          selectTab('ahorro');
+          showToast('Primero crea una meta de ahorro 🐷');
+          return;
+        }
+        selectedGoalId = goal.id;
+        addGoalSaving(goal.id, draft.amount, true);
+        selectTab('ahorro');
         return;
       }
 
