@@ -2570,7 +2570,7 @@
       --splash-r: 0%;
       -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--splash-r), #000 calc(var(--splash-r) + 1.5%));
               mask-image: radial-gradient(circle at 50% 50%, transparent var(--splash-r), #000 calc(var(--splash-r) + 1.5%));
-      animation: splashReveal .75s cubic-bezier(.65,0,.35,1) 2.05s forwards;
+      animation: splashReveal .75s cubic-bezier(.65,0,.35,1) 2.05s forwards, splashFade .3s ease 2.7s forwards;
     }
     [data-mode="dark"] #splash { background: #0d1622; }
     #splash .sp-stage { position: relative; width: 220px; height: 220px; }
@@ -2634,7 +2634,7 @@
     @keyframes spName { to { opacity: 1; transform: translateY(0); } }
     @keyframes spNameOut { to { opacity: 0; } }
     @keyframes splashReveal { to { --splash-r: 150%; } }
-    @media (prefers-reduced-motion: reduce) { #splash { display: none !important; } }
+    @keyframes splashFade { to { opacity: 0; } }
 </style>
 </head>
 <body>
