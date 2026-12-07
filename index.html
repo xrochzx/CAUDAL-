@@ -566,6 +566,8 @@
       gap: 10px;
     }
 
+    .top-right-group { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
     .cal-menu-wrap,
     .style-menu-wrap {
       position: relative;
@@ -2707,6 +2709,10 @@
           <div id="calendarPopover" class="calendar-popover" role="dialog" aria-label="Calendario mensual" onclick="event.stopPropagation()"></div>
         </div>
 
+        <div class="top-right-group">
+        <!-- BOTÓN PRIVACIDAD (OCULTAR CANTIDADES) -->
+        <button type="button" id="privacyBtn" class="top-icon-btn" aria-label="Ocultar cantidades" title="Ocultar cantidades" onclick="togglePrivacy()"></button>
+
         <!-- BOTÓN CONTROLES DESLIZANTES (TEMAS Y SONIDO) -->
         <div class="style-menu-wrap" id="styleMenuWrap">
           <button
@@ -2737,6 +2743,7 @@
               <span id="popSoundBadge" class="pop-badge">Activo</span>
             </button>
           </div>
+        </div>
         </div>
       </header>
 
@@ -3105,7 +3112,32 @@
     /* =====================================================================
        UTILIDADES Y FORMATO MXN
        ===================================================================== */
+    /* ---------- Privacidad: ojito para ocultar cantidades ---------- */
+    let privacyHidden = false;
+    try { privacyHidden = localStorage.getItem('caudal_privacy') === '1'; } catch (e) {}
+    const PRIVACY_MASK = '$••••';
+    const EYE_OPEN = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+    const EYE_OFF = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3.5" y1="3.5" x2="20.5" y2="20.5"></line></svg>';
+    function updatePrivacyBtn() {
+      const btn = document.getElementById('privacyBtn');
+      if (!btn) return;
+      btn.innerHTML = privacyHidden ? EYE_OFF : EYE_OPEN;
+      btn.classList.toggle('has-filter', privacyHidden);
+      btn.setAttribute('aria-pressed', privacyHidden ? 'true' : 'false');
+      btn.setAttribute('aria-label', privacyHidden ? 'Mostrar cantidades' : 'Ocultar cantidades');
+      btn.title = privacyHidden ? 'Mostrar cantidades' : 'Ocultar cantidades';
+    }
+    function togglePrivacy() {
+      privacyHidden = !privacyHidden;
+      try { localStorage.setItem('caudal_privacy', privacyHidden ? '1' : '0'); } catch (e) {}
+      updatePrivacyBtn();
+      if (typeof renderView === 'function') renderView();
+    }
+    document.addEventListener('DOMContentLoaded', updatePrivacyBtn);
+    setTimeout(updatePrivacyBtn, 0);
+
     function fmt(num) {
+      if (privacyHidden) return PRIVACY_MASK;
       const val = Number(num) || 0;
       return val.toLocaleString('es-MX', {
         style: 'currency',
@@ -3116,6 +3148,7 @@
     }
 
     function fmtCompact(num) {
+      if (privacyHidden) return PRIVACY_MASK;
       const val = Number(num) || 0;
       if (Math.abs(val) < 1000 && val % 1 === 0) {
         return '$' + val.toLocaleString('es-MX', { maximumFractionDigits: 0 });
@@ -4411,18 +4444,39 @@
         return;
       }
 
-      if (/^suscripci[oó]n\b/i.test(lower) && draft.amount > 0) {
-        state.subscriptions.unshift({
-          id: Date.now(),
-          name: draft.concept || 'Suscripción',
-          amount: draft.amount,
-          cycle: 'Mensual'
-        });
-        saveState();
-        playWiiSound('save');
-        selectTab('suscripciones');
-        showToast('Suscripción guardada: ' + fmt(draft.amount));
-        return;
+      if (/^suscripci[oó]n\b/i.test(lower)) {
+        const dayM = original.match(/(?:el\s+)?d[ií]a\s+(\d{1,2})(?!\d)/i);
+        const subDraft = dayM ? analyzeVoiceDraft(original.replace(dayM[0], ' ')) : draft;
+        if (subDraft.amount > 0) {
+          const dayVal = dayM ? parseInt(dayM[1], 10) : 0;
+          let card = subDraft.method ? matchCardFromMethod(subDraft.method) : null;
+          let subName = subDraft.concept || 'Suscripción';
+          if (!card) {
+            // busca el nombre de alguna de tus tarjetas dentro de lo que dijiste
+            const spoken = normText(original);
+            card = state.cards.find(function(c) { const n = normText(c.name); return n && new RegExp('(?:^|\\s)' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s|$)').test(spoken); }) || null;
+            if (card) {
+              const cn = card.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              subName = subName
+                .replace(new RegExp('\\b(?:con|en|de|a)?\\s*(?:mi\\s+|la\\s+)?(?:tarjeta\\s*)?(?:de\\s+)?(?:cr[eé]dito|d[eé]bito)?\\s*' + cn + '\\b', 'i'), ' ')
+                .replace(/\s+/g, ' ').trim() || 'Suscripción';
+            }
+          }
+          state.subscriptions.unshift({
+            id: Date.now(),
+            name: capitalizeFirst(subName),
+            amount: subDraft.amount,
+            cycle: 'Mensual',
+            day: (dayVal >= 1 && dayVal <= 31) ? dayVal : null,
+            month: null,
+            cardId: card ? card.id : null
+          });
+          saveState();
+          playWiiSound('save');
+          selectTab('suscripciones');
+          showToast('Suscripción guardada: ' + fmt(subDraft.amount) + (dayVal ? ' · se cobra el día ' + dayVal : ''));
+          return;
+        }
       }
 
       if (/^factura\b/i.test(lower) && draft.amount > 0) {
@@ -4804,6 +4858,76 @@
       balanceBreakdownOpen = !balanceBreakdownOpen;
       playWiiSound(balanceBreakdownOpen ? 'open' : 'close');
       renderView();
+    }
+
+
+    /* ---------- Suscripciones: día de cobro y próximo cobro ---------- */
+    const MESES_CORTOS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+    function subNextCharge(sub) {
+      const day = parseInt(sub && sub.day, 10);
+      if (!day || day < 1 || day > 31) return null;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const annual = sub.cycle === 'Anual';
+      const clampDay = function(y, m) { return Math.min(day, new Date(y, m + 1, 0).getDate()); };
+      let cand;
+      if (annual) {
+        const mo = Math.min(11, Math.max(0, (parseInt(sub.month, 10) || (now.getMonth() + 1)) - 1));
+        cand = new Date(today.getFullYear(), mo, clampDay(today.getFullYear(), mo));
+        if (cand < today) cand = new Date(today.getFullYear() + 1, mo, clampDay(today.getFullYear() + 1, mo));
+      } else {
+        cand = new Date(today.getFullYear(), today.getMonth(), clampDay(today.getFullYear(), today.getMonth()));
+        if (cand < today) {
+          const ny = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear();
+          const nm = (today.getMonth() + 1) % 12;
+          cand = new Date(ny, nm, clampDay(ny, nm));
+        }
+      }
+      const days = Math.round((cand - today) / 86400000);
+      return { date: cand, days: days };
+    }
+
+    function subWhenText(days) {
+      if (days === 0) return 'hoy';
+      if (days === 1) return 'mañana';
+      return 'en ' + days + ' días';
+    }
+
+    function subCardLabel(sub) {
+      if (!sub || !sub.cardId) return '';
+      const c = state.cards.find(function(x) { return x.id === sub.cardId; });
+      return c ? (c.name + (c.last4 ? ' ••' + c.last4 : '')) : '';
+    }
+
+    function subscriptionFormHtml(sub) {
+      const isEdit = !!sub;
+      const day = isEdit && sub.day ? parseInt(sub.day, 10) : '';
+      const month = isEdit && sub.month ? parseInt(sub.month, 10) : (new Date().getMonth() + 1);
+      const annual = isEdit && sub.cycle === 'Anual';
+      let dayOpts = '<option value="">Sin fecha</option>';
+      for (let d = 1; d <= 31; d++) dayOpts += '<option value="' + d + '"' + (day === d ? ' selected' : '') + '>Día ' + d + '</option>';
+      let monthOpts = '';
+      const nombres = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+      for (let m = 1; m <= 12; m++) monthOpts += '<option value="' + m + '"' + (month === m ? ' selected' : '') + '>' + nombres[m - 1] + '</option>';
+      let cardOpts = '<option value="">Ninguna</option>';
+      state.cards.forEach(function(c) {
+        cardOpts += '<option value="' + c.id + '"' + (isEdit && sub.cardId === c.id ? ' selected' : '') + '>' + escHtml(c.name + (c.last4 ? ' ••' + c.last4 : '')) + '</option>';
+      });
+      return '<form onsubmit="saveExtra(event,\'subscription\'' + (isEdit ? ',' + sub.id : '') + ')">' +
+        '<div class="fg"><label>Servicio</label><input id="exName" class="fi" required placeholder="Ej. Crunchyroll, Música, Gym" value="' + (isEdit ? escHtml(sub.name) : '') + '" /></div>' +
+        '<div class="grid-2-form">' +
+          '<div class="fg"><label>Monto ($)</label><input id="exVal1" class="fi mono" type="number" step="any" min="0.01" required placeholder="199" value="' + (isEdit ? (Number(sub.amount) || '') : '') + '" /></div>' +
+          '<div class="fg"><label>Ciclo</label><select id="exExtra" class="fi" onchange="document.getElementById(\'exSubMonthWrap\').style.display = this.value === \'Anual\' ? \'\' : \'none\'">' +
+            '<option value="Mensual"' + (annual ? '' : ' selected') + '>Mensual</option><option value="Anual"' + (annual ? ' selected' : '') + '>Anual</option></select></div>' +
+        '</div>' +
+        '<div class="grid-2-form">' +
+          '<div class="fg"><label>¿Qué día se cobra?</label><select id="exSubDay" class="fi">' + dayOpts + '</select></div>' +
+          '<div class="fg" id="exSubMonthWrap" style="' + (annual ? '' : 'display:none;') + '"><label>¿En qué mes?</label><select id="exSubMonth" class="fi">' + monthOpts + '</select></div>' +
+        '</div>' +
+        '<div class="fg"><label>Se paga con (opcional)</label><select id="exSubCard" class="fi">' + cardOpts + '</select></div>' +
+        '<div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn" onclick="closeExtraModal()">Cancelar</button><button type="submit" class="btn btn-blue">Guardar</button></div>' +
+      '</form>';
     }
 
     /* =====================================================================
@@ -5256,6 +5380,21 @@
               '<button type="button" class="btn btn-blue" style="padding:7px 12px; font-size:12px;" onclick="exportBackup()">Respaldar</button>' +
             '</div>'
           : '';
+        const dueSubs = state.subscriptions.map(function(x) { return { s: x, nx: subNextCharge(x) }; })
+          .filter(function(r) { return r.nx && r.nx.days <= 3; })
+          .sort(function(a, b) { return a.nx.days - b.nx.days; });
+        const subsBanner = dueSubs.length
+          ? '<div class="card" role="button" tabindex="0" onclick="selectTab(\'suscripciones\')" style="display:flex; flex-direction:column; gap:5px; padding:12px 15px; border-radius:22px; cursor:pointer;">' +
+              dueSubs.slice(0, 3).map(function(r) {
+                const cardTxt = subCardLabel(r.s);
+                return '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12.5px; font-weight:700;">' +
+                  '<span>🔄 ' + escHtml(r.s.name) + ' se cobra <b style="color:#d97706;">' + subWhenText(r.nx.days) + '</b>' + (cardTxt ? ' · 💳 ' + escHtml(cardTxt) : '') + '</span>' +
+                  '<span class="mono">' + fmt(r.s.amount) + '</span>' +
+                '</div>';
+              }).join('') +
+              (dueSubs.length > 3 ? '<small style="color:var(--muted); font-weight:700;">y ' + (dueSubs.length - 3) + ' más…</small>' : '') +
+            '</div>'
+          : '';
         const breakdownHtml = balanceBreakdownOpen
           ? '<div class="stats-grid">' +
               '<div class="stat-card inc" onclick="selectTab(\'ingresos\')" title="Ver herramienta de Ingresos">' +
@@ -5291,7 +5430,7 @@
         const periodLabel = selectedDateFilter ? 'BALANCE DEL DÍA' : 'BALANCE DEL MES';
 
         el.innerHTML =
-          '<div class="view-stack">' + dayBannerHtml + backupBanner +
+          '<div class="view-stack">' + dayBannerHtml + subsBanner + backupBanner +
             '<section class="hero-card">' +
               '<div class="balance-toggle-zone" role="button" tabindex="0" aria-expanded="' + (balanceBreakdownOpen ? 'true' : 'false') + '" onclick="toggleBalanceBreakdown()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleBalanceBreakdown();}">' +
                 '<div class="hero-label">' + periodLabel + '</div>' +
@@ -5552,6 +5691,13 @@
 
       if (currentTab === 'suscripciones') {
         const totalSubs = state.subscriptions.reduce(function(a, s) { return a + (Number(s.amount) || 0); }, 0);
+        const subsSorted = state.subscriptions.map(function(s) { return { s: s, nx: subNextCharge(s) }; })
+          .sort(function(a, b) {
+            if (a.nx && b.nx) return a.nx.days - b.nx.days;
+            if (a.nx) return -1;
+            if (b.nx) return 1;
+            return 0;
+          });
         el.innerHTML =
           '<div class="view-stack">' +
             '<div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">' +
@@ -5564,13 +5710,19 @@
             '<div class="card">' +
               '<div class="sec-head"><h3>Servicios Activos</h3></div>' +
               '<div class="tx-list">' +
-                (state.subscriptions.length ? state.subscriptions.map(function(s) {
+                (subsSorted.length ? subsSorted.map(function(row) {
+                  const s = row.s, nx = row.nx;
+                  const soon = nx && nx.days <= 3;
+                  const cardTxt = subCardLabel(s);
+                  const when = nx
+                    ? ('<span style="' + (soon ? 'color:#d97706; font-weight:800;' : '') + '">Se cobra el ' + nx.date.getDate() + (s.cycle === 'Anual' ? ' ' + MESES_CORTOS[nx.date.getMonth()] : '') + ' · ' + subWhenText(nx.days) + '</span>')
+                    : '<span>' + escHtml(s.cycle || 'Mensual') + ' · <u>Toca para poner el día de cobro</u></span>';
                   return '<div class="tx-item">' +
-                    '<div class="tx-left">' +
+                    '<div class="tx-left" onclick="openExtraModal(\'subscription\',' + s.id + ')" style="cursor:pointer;">' +
                       '<div class="tx-ico">🔄</div>' +
                       '<div class="tx-info">' +
                         '<div class="tx-title">' + escHtml(s.name) + '</div>' +
-                        '<div class="tx-sub"><span>' + escHtml(s.cycle || 'Mensual') + '</span></div>' +
+                        '<div class="tx-sub">' + when + (cardTxt ? '<span class="pay-tag">💳 ' + escHtml(cardTxt) + '</span>' : '') + '</div>' +
                       '</div>' +
                     '</div>' +
                     '<div class="tx-right">' +
@@ -5994,7 +6146,7 @@
       showToast('Movimiento eliminado');
     }
 
-    function openExtraModal(kind) {
+    function openExtraModal(kind, editId) {
       closeStylePopover();
       closeCalendarPopover();
       const titleEl = document.getElementById('extraModalTitle');
@@ -6062,16 +6214,9 @@
             '<div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn" onclick="closeExtraModal()">Cancelar</button><button type="submit" class="btn btn-blue">Guardar</button></div>' +
           '</form>';
       } else if (kind === 'subscription') {
-        titleEl.textContent = 'Nueva Suscripción';
-        bodyEl.innerHTML =
-          '<form onsubmit="saveExtra(event,\'subscription\')">' +
-            '<div class="fg"><label>Servicio</label><input id="exName" class="fi" required placeholder="Ej. Música, Cloud, Gym" /></div>' +
-            '<div class="grid-2-form">' +
-              '<div class="fg"><label>Monto ($)</label><input id="exVal1" class="fi mono" type="number" step="any" min="0.01" required placeholder="199" /></div>' +
-              '<div class="fg"><label>Ciclo</label><select id="exExtra" class="fi"><option value="Mensual">Mensual</option><option value="Anual">Anual</option></select></div>' +
-            '</div>' +
-            '<div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn" onclick="closeExtraModal()">Cancelar</button><button type="submit" class="btn btn-blue">Guardar</button></div>' +
-          '</form>';
+        const editSub = editId ? state.subscriptions.find(function(x) { return x.id === editId; }) : null;
+        titleEl.textContent = editSub ? 'Editar Suscripción' : 'Nueva Suscripción';
+        bodyEl.innerHTML = subscriptionFormHtml(editSub);
       } else if (kind === 'invoice') {
         titleEl.textContent = 'Nueva Factura';
         bodyEl.innerHTML =
@@ -6104,7 +6249,7 @@
       playWiiSound('close');
     }
 
-    function saveExtra(e, kind) {
+    function saveExtra(e, kind, editId) {
       e.preventDefault();
       const name = document.getElementById('exName').value.trim();
       const v1 = parseFloat(document.getElementById('exVal1').value) || 0;
@@ -6133,7 +6278,22 @@
         selectedGoalId = newId;
       }
       else if (kind === 'budget') state.budgets.unshift({ id: Date.now(), cat: name, limit: v1 });
-      else if (kind === 'subscription') state.subscriptions.unshift({ id: Date.now(), name: name, amount: v1, cycle: ex || 'Mensual' });
+      else if (kind === 'subscription') {
+        const dayEl = document.getElementById('exSubDay');
+        const monthEl = document.getElementById('exSubMonth');
+        const cardEl = document.getElementById('exSubCard');
+        const cycle = ex || 'Mensual';
+        const day = dayEl ? (parseInt(dayEl.value, 10) || 0) : 0;
+        const data = {
+          name: name, amount: v1, cycle: cycle,
+          day: day || null,
+          month: (cycle === 'Anual' && monthEl) ? (parseInt(monthEl.value, 10) || null) : null,
+          cardId: (cardEl && cardEl.value) ? Number(cardEl.value) : null
+        };
+        const existing = editId ? state.subscriptions.find(function(x) { return x.id === editId; }) : null;
+        if (existing) Object.assign(existing, data);
+        else state.subscriptions.unshift(Object.assign({ id: Date.now() }, data));
+      }
       else if (kind === 'invoice') state.invoices.unshift({ id: Date.now(), name: name, amount: v1, date: ex || defaultDateForMonth(), paid: false });
       else if (kind === 'reminder') state.reminders.unshift({ id: Date.now(), title: name, amount: v1, due: ex || defaultDateForMonth(), done: false });
 
